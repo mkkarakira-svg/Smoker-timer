@@ -49,7 +49,19 @@ class MainActivity: Activity(){
 status=tv("Ready",12f).apply{setPadding(0,dp(10),0,dp(4))};root.addView(status)
  root.addView(tv("Smoker Timer • v1.1.3",11f).apply{setTextColor(Color.rgb(120,145,175));setPadding(0,dp(8),0,dp(10))})
  setContentView(scroll);tick()}
- fun smoked(){n++;val now=System.currentTimeMillis();end=now+interval*60000L;val dk=smokingDayKey(now);val tk="times_"+dk;val oldTimes=prefs.getString(tk,"")?:"";prefs.edit().putInt("count",n).putInt("day_"+dk,n).putString(tk,if(oldTimes.isEmpty())now.toString() else oldTimes+","+now).putLong("end",end).putLong("last",now).apply();n=currentDayCount();count.text=n.toString()+" cigarettes today";monthCount.text="This month  •  "+currentMonthTotal()+" cigarettes";last.text="Last cigarette  •  "+SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date(now));schedule();status.text="✓ Logged"}
+ fun smoked(){
+  val now=System.currentTimeMillis()
+  val dk=smokingDayKey(now)
+  val times=dayTimes(dk)+now
+  val nextEnd=now+interval*60000L
+  val saved=prefs.edit().putString("day",dk).putInt("count",times.size).putInt("day_"+dk,times.size).putString("times_"+dk,times.joinToString(",")).putLong("end",nextEnd).putLong("last",now).commit()
+  if(!saved){status.text="Could not save cigarette. Please try again.";return}
+  n=times.size;end=nextEnd;lastMs=now
+  count.text=n.toString()+" cigarettes today"
+  monthCount.text="This month  •  "+currentMonthTotal()+" cigarettes"
+  last.text="Last cigarette  •  "+SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date(now))
+  schedule();status.text="✓ Logged"
+ }
  fun schedule(){val am=getSystemService(ALARM_SERVICE) as AlarmManager;val pi=PendingIntent.getBroadcast(this,7,Intent(this,AlarmReceiver::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE);try{if(Build.VERSION.SDK_INT>=31&&am.canScheduleExactAlarms())am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,end,pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,end,pi)}catch(e:Exception){am.set(AlarmManager.RTC_WAKEUP,end,pi)}}
  fun tick(){val d=end-System.currentTimeMillis();timer.text=if(end==0L)"READY" else if(d<=0)"🔔 NOW" else String.format(Locale.US,"%02d:%02d",d/60000,(d/1000)%60);h.postDelayed({tick()},1000)}
 }
