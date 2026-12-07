@@ -40,21 +40,17 @@ class MainActivity: Activity(){
  root.background=GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,intArrayOf(Color.rgb(30,41,65),Color.rgb(15,23,42)))
  root.addView(tv("Smoker Timer",26f).apply{setPadding(0,dp(18),0,dp(8))})
  root.addView(tv("Your time. Your choice.",14f))
- val ring=object:android.view.View(this){
- val paint=android.graphics.Paint(3)
- override fun onDraw(c:android.graphics.Canvas){super.onDraw(c);val radius=minOf(width,height)/2f-dp(12);val cx=width/2f;val cy=height/2f
- paint.style=android.graphics.Paint.Style.STROKE;paint.strokeWidth=dp(8).toFloat();paint.strokeCap=android.graphics.Paint.Cap.ROUND;paint.color=Color.rgb(49,65,90);c.drawCircle(cx,cy,radius,paint)
- paint.color=Color.rgb(91,195,240);val fraction=if(end==0L)1f else ((end-System.currentTimeMillis()).toFloat()/(interval*60000L)).coerceIn(0f,1f)
- c.drawArc(cx-radius,cy-radius,cx+radius,cy+radius,-90f,360f*fraction,false,paint);postInvalidateDelayed(1000)}
- }
- val frame=FrameLayout(this);frame.addView(ring,FrameLayout.LayoutParams(-1,-1));timer=tv("Ready",46f);frame.addView(timer,FrameLayout.LayoutParams(-1,-1))
- root.addView(frame,LinearLayout.LayoutParams(dp(200),dp(200)).apply{gravity=Gravity.CENTER;setMargins(0,dp(20),0,dp(12))})
+ val panel=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;background=buttonBg(Color.rgb(39,54,80));setPadding(dp(12),dp(20),dp(12),dp(20))}
+ panel.addView(tv("NEXT REMINDER",12f))
+ timer=tv("Ready",56f);timer.typeface=android.graphics.Typeface.MONOSPACE;panel.addView(timer)
+ root.addView(panel,LinearLayout.LayoutParams(-1,dp(150)).apply{setMargins(0,dp(12),0,dp(10))})
  count=tv(n.toString()+" cigarettes today",20f);root.addView(count)
  monthCount=tv("This month  •  "+currentMonthTotal()+" cigarettes",13f)
  count.visibility=if(prefs.getBoolean("hide_count",false)) android.view.View.GONE else android.view.View.VISIBLE
  last=tv(if(lastMs>0)"Last cigarette  •  "+SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date(lastMs)) else "Last cigarette  •  —",13f);root.addView(last)
- muteBtn=Button(this).apply{text=if(prefs.getBoolean("muted",false)) "Sound off" else "Sound on";pretty(this);setOnClickListener{val m=!prefs.getBoolean("muted",false);prefs.edit().putBoolean("muted",m).apply();text=if(m)"Sound off" else "Sound on"}}
- root.addView(muteBtn,LinearLayout.LayoutParams(-1,dp(44)))
+ muteBtn=Button(this).apply{text=if(prefs.getBoolean("muted",false)) "MUTE • OFF" else "SOUND • ON";pretty(this);setOnClickListener{val m=!prefs.getBoolean("muted",false);prefs.edit().putBoolean("muted",m).apply();text=if(m)"MUTE • OFF" else "SOUND • ON"}}
+ 
+ root.addView(muteBtn,2,LinearLayout.LayoutParams(-1,dp(48)))
  root.addView(Button(this).apply{text="I SMOKED";textSize=18f;setOnClickListener{smoked()};pretty(this,Color.rgb(35,105,175))},LinearLayout.LayoutParams(-1,dp(58)).apply{setMargins(0,dp(6),0,dp(6))})
  val settings=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;visibility=android.view.View.GONE}
  settings.addView(Button(this).apply{text="◷  LOG EARLIER";pretty(this);setOnClickListener{val cal=Calendar.getInstance();TimePickerDialog(this@MainActivity,{_,hh,mm->val t=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,hh);set(Calendar.MINUTE,mm);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}.timeInMillis;if(t<=System.currentTimeMillis()){n++;lastMs=t;end=t+interval*60000L;val dk=smokingDayKey(t);val tk="times_"+dk;val oldTimes=prefs.getString(tk,"")?:"";prefs.edit().putInt("count",n).putInt("day_"+dk,n).putString(tk,if(oldTimes.isEmpty())t.toString() else oldTimes+","+t).putLong("last",t).putLong("end",end).apply();count.text=n.toString()+" cigarettes today";n=currentDayCount();count.text=n.toString()+" cigarettes today";monthCount.text="This month  •  "+currentMonthTotal()+" cigarettes";last.text="Last cigarette  •  "+SimpleDateFormat("HH:mm",Locale.getDefault()).format(Date(t));if(end>System.currentTimeMillis())schedule();status.text="✓ Earlier cigarette logged"}else Toast.makeText(this@MainActivity,"Choose an earlier time",Toast.LENGTH_SHORT).show()},cal.get(Calendar.HOUR_OF_DAY),cal.get(Calendar.MINUTE),true).show()}},LinearLayout.LayoutParams(-1,dp(58)).apply{setMargins(0,dp(2),0,dp(8))})
@@ -77,9 +73,14 @@ class MainActivity: Activity(){
  settings.addView(Button(this).apply{text="Show / hide totals";pretty(this);setOnClickListener{val hide=count.visibility==android.view.View.VISIBLE;count.visibility=if(hide)android.view.View.GONE else android.view.View.VISIBLE;prefs.edit().putBoolean("hide_count",hide).apply()}},LinearLayout.LayoutParams(-1,dp(48)))
  root.addView(Button(this).apply{text="History & tools  ···";pretty(this);setOnClickListener{settings.visibility=if(settings.visibility==android.view.View.VISIBLE)android.view.View.GONE else android.view.View.VISIBLE}},LinearLayout.LayoutParams(-1,dp(48)).apply{setMargins(0,dp(12),0,0)})
  settings.addView(Button(this).apply{text="Test alarm";pretty(this);setOnClickListener{sendBroadcast(Intent(this@MainActivity,AlarmReceiver::class.java));Toast.makeText(this@MainActivity,if(prefs.getBoolean("muted",false))"Sound is muted" else "Alarm test sent",Toast.LENGTH_SHORT).show()}},LinearLayout.LayoutParams(-1,dp(48)))
+ root.addView(Button(this).apply{text="+ 10 minutes";pretty(this);setOnClickListener{end=maxOf(end,System.currentTimeMillis())+600000L;prefs.edit().putLong("end",end).apply();schedule();status.text="Ten extra minutes"}},LinearLayout.LayoutParams(-1,dp(44)))
+ val stats=tv("",14f);root.addView(stats)
+ fun refreshStats(){val yesterday=dayTimes(smokingDayKey(System.currentTimeMillis()-86400000L)).size;val avg=(0..6).map{dayTimes(smokingDayKey(System.currentTimeMillis()-it*86400000L)).size}.average();stats.text="Yesterday: "+yesterday+"  •  7-day average: "+String.format(Locale.US,"%.1f",avg)+"\nDaily goal: "+prefs.getInt("goal",20)}
+ refreshStats()
+ settings.addView(Button(this).apply{text="Daily goal";pretty(this);setOnClickListener{val field=EditText(this@MainActivity).apply{inputType=2;setText(prefs.getInt("goal",20).toString())};AlertDialog.Builder(this@MainActivity).setTitle("Daily cigarette goal").setView(field).setPositiveButton("Save"){_,_->val g=field.text.toString().toIntOrNull();if(g!=null&&g in 1..200){prefs.edit().putInt("goal",g).apply();refreshStats()}}.setNegativeButton("Cancel",null).show()}},LinearLayout.LayoutParams(-1,dp(48)))
  root.addView(settings)
 status=tv("Ready",12f).apply{setPadding(0,dp(10),0,dp(4))};root.addView(status)
- root.addView(tv("Smoker Timer • v2.0.0",11f).apply{setTextColor(Color.rgb(120,145,175));setPadding(0,dp(8),0,dp(10))})
+ root.addView(tv("Smoker Timer • v2.1.0",11f).apply{setTextColor(Color.rgb(120,145,175));setPadding(0,dp(8),0,dp(10))})
  setContentView(scroll);tick()}
  fun smoked(){
   val now=System.currentTimeMillis()
