@@ -76,6 +76,7 @@ class MainActivity: Activity(){
  settings.addView(monthCount)
  settings.addView(Button(this).apply{text="Show / hide totals";pretty(this);setOnClickListener{val hide=count.visibility==android.view.View.VISIBLE;count.visibility=if(hide)android.view.View.GONE else android.view.View.VISIBLE;prefs.edit().putBoolean("hide_count",hide).apply()}},LinearLayout.LayoutParams(-1,dp(48)))
  root.addView(Button(this).apply{text="History & tools  ···";pretty(this);setOnClickListener{settings.visibility=if(settings.visibility==android.view.View.VISIBLE)android.view.View.GONE else android.view.View.VISIBLE}},LinearLayout.LayoutParams(-1,dp(48)).apply{setMargins(0,dp(12),0,0)})
+ settings.addView(Button(this).apply{text="Test alarm";pretty(this);setOnClickListener{sendBroadcast(Intent(this@MainActivity,AlarmReceiver::class.java));Toast.makeText(this@MainActivity,if(prefs.getBoolean("muted",false))"Sound is muted" else "Alarm test sent",Toast.LENGTH_SHORT).show()}},LinearLayout.LayoutParams(-1,dp(48)))
  root.addView(settings)
 status=tv("Ready",12f).apply{setPadding(0,dp(10),0,dp(4))};root.addView(status)
  root.addView(tv("Smoker Timer • v2.0.0",11f).apply{setTextColor(Color.rgb(120,145,175));setPadding(0,dp(8),0,dp(10))})
